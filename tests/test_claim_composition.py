@@ -24,8 +24,9 @@ class TestClaimComposition(unittest.TestCase):
             admit_proof(ProofKind.SOURCE, ClockGate.DESIGN_NOTE),
             "source_receipt",
         )
-        with self.assertRaises(PlaybackWithoutClock):
+        with self.assertRaises(ValueError) as refusal:
             admit_proof(ProofKind.PLAYBACK, ClockGate.DESIGN_NOTE)
+        self.assertIsInstance(refusal.exception, PlaybackWithoutClock)
 
     def test_clock_gate_admits_playback_without_saying_live(self):
         sentence = status_sentence(ClockGate.CLOCK)

@@ -34,7 +34,7 @@ STATUS_SENTENCE = {
 }
 
 
-class PlaybackWithoutClock(Exception):
+class PlaybackWithoutClock(ValueError):
     """A source-file proof must not be admitted as playback."""
 
 
