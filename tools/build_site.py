@@ -15,6 +15,7 @@ is labelled pre-alpha and all receipt data is labelled mock.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -132,6 +133,806 @@ SCHEDULE_DATA = [
 ]
 
 
+PAGES_HEADERS = """/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/styles.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable, no-transform
+
+/app.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable, no-transform
+
+/api/*
+  ! Cache-Control
+  ! Cross-Origin-Resource-Policy
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600, no-transform
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+"""
+
+
+STYLES_CSS = """:root {
+  --bg: #090a10;
+  --card-bg: rgba(18, 19, 29, 0.85);
+  --card-border: #222538;
+  --text: #f3f4f6;
+  --text-muted: #9ca3af;
+  --primary: #f43f5e;
+  --primary-dim: rgba(244, 63, 94, 0.15);
+  --accent: #38bdf8;
+  --accent-dim: rgba(56, 189, 248, 0.15);
+  --success: #10b981;
+  --success-dim: rgba(16, 185, 129, 0.15);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  background: var(--accent);
+  color: #090a10;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 700;
+  text-decoration: none;
+  z-index: 1000;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header {
+  background: rgba(9, 10, 16, 0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--card-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.offline-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  border: 1px solid #4b5563;
+}
+
+.notice {
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.notice strong {
+  color: var(--accent);
+}
+
+.badge-mock {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.15rem 0.5rem;
+  font-size: 0.7rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.brand h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  background: var(--primary-dim);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+nav {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nav-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.nav-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.nav-btn.active {
+  color: var(--primary);
+  background: var(--primary-dim);
+  border-color: var(--primary);
+}
+
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+  width: 100%;
+  flex: 1;
+}
+
+.hero {
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.08) 0%, transparent 100%);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2rem;
+}
+
+.hero h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+  color: #fff;
+}
+
+.hero p {
+  color: var(--text-muted);
+  max-width: 820px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.stat-value-state {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+
+.stat-value-cap {
+  color: var(--success);
+}
+
+.stat-value-floor {
+  font-size: 1.25rem;
+  color: var(--accent);
+}
+
+.view-section {
+  display: none;
+}
+
+.view-section.active {
+  display: block;
+}
+
+.panel {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.panel h3 {
+  font-size: 1.15rem;
+  margin-bottom: 1rem;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.panel-lead {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 1rem;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.sched-card {
+  background: #0f1019;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sched-time {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--primary);
+  background: var(--primary-dim);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  width: fit-content;
+}
+
+.sched-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.sched-desc {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.sched-tags {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+
+.tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--card-border);
+  color: var(--text-muted);
+}
+
+.tag-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.composer-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 800px) {
+  .composer-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+input, textarea, select {
+  background: #08090e;
+  border: 1px solid var(--card-border);
+  color: var(--text);
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--primary);
+}
+
+.cost-preview {
+  background: #08090e;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cost-preview h4 {
+  color: #fff;
+  font-size: 1rem;
+}
+
+.cost-disclaimer {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.cost-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 0.5rem;
+}
+
+.cost-row-last {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.cost-row-label {
+  color: var(--text-muted);
+}
+
+.cost-value-success {
+  color: var(--success);
+  font-family: var(--font-mono);
+}
+
+.cost-value-accent {
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+
+.cost-value-mono {
+  font-family: var(--font-mono);
+}
+
+.watermark-note {
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: #0e0f17;
+  padding: 0.75rem;
+  border-radius: 6px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+th, td {
+  padding: 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--card-border);
+}
+
+th {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.cell-ts {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+}
+
+.cell-event-code {
+  color: var(--accent);
+}
+
+.cell-task-id {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.cell-mono {
+  font-family: var(--font-mono);
+}
+
+.cell-note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.cell-absent {
+  color: var(--text-muted);
+}
+
+.cell-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1.5rem;
+}
+
+.api-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.api-card {
+  background: #0f1019;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+}
+
+.api-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.api-path {
+  font-family: var(--font-mono);
+  color: var(--primary);
+}
+
+.api-link {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-decoration: none;
+  border: 1px solid var(--card-border);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.api-link:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.api-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+}
+
+.not-found-panel {
+  max-width: 680px;
+  margin: 3rem auto;
+  text-align: center;
+}
+
+.not-found-panel p {
+  color: var(--text-muted);
+  margin: 0.75rem 0 1.5rem;
+}
+
+.not-found-link {
+  display: inline-block;
+  background: var(--primary-dim);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+footer {
+  border-top: 1px solid var(--card-border);
+  padding: 1.5rem 2rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background: #06070a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
+"""
+
+
+APP_JS = """(function () {
+  'use strict';
+
+  function loadBootstrap() {
+    var node = document.getElementById('broadcast-bootstrap');
+    if (!node) return { schedule: [], receipts: [], rates: {} };
+    try {
+      return JSON.parse(node.textContent || '{}');
+    } catch (_err) {
+      return { schedule: [], receipts: [], rates: {} };
+    }
+  }
+
+  var DATA = loadBootstrap();
+  var SCHEDULE = Array.isArray(DATA.schedule) ? DATA.schedule : [];
+  var RECEIPTS = Array.isArray(DATA.receipts) ? DATA.receipts : [];
+  var RATES = DATA.rates && typeof DATA.rates === 'object' ? DATA.rates : {};
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function switchTab(tabId) {
+    var btns = Array.from(document.querySelectorAll('.nav-btn'));
+    var views = Array.from(document.querySelectorAll('.view-section'));
+
+    btns.forEach(function (btn) {
+      var isTarget = btn.getAttribute('data-tab') === tabId;
+      btn.classList.toggle('active', isTarget);
+      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+      btn.setAttribute('tabindex', isTarget ? '0' : '-1');
+    });
+
+    views.forEach(function (view) {
+      var isTarget = view.id === 'view-' + tabId;
+      view.classList.toggle('active', isTarget);
+      view.hidden = !isTarget;
+      view.setAttribute('tabindex', isTarget ? '0' : '-1');
+    });
+  }
+
+  function renderSchedule() {
+    var container = document.getElementById('scheduleContainer');
+    if (!container) return;
+    container.replaceChildren();
+
+    SCHEDULE.forEach(function (s) {
+      var card = el('div', 'sched-card');
+      card.appendChild(el('div', 'sched-time', s.time_utc + ' UTC'));
+      card.appendChild(el('div', 'sched-title', s.title));
+      card.appendChild(el('div', 'sched-desc', s.description));
+
+      var tags = el('div', 'sched-tags');
+      tags.appendChild(el('span', 'tag', s.adapter));
+      tags.appendChild(el('span', 'tag', s.resolution));
+      tags.appendChild(el('span', 'tag tag-accent', s.state));
+      card.appendChild(tags);
+
+      container.appendChild(card);
+    });
+  }
+
+  function updateCostForecast() {
+    var adapterEl = document.getElementById('adapterSelect');
+    var durationEl = document.getElementById('durationSelect');
+    var costEl = document.getElementById('costEstimate');
+    var latencyEl = document.getElementById('latencyEstimate');
+    if (!adapterEl || !durationEl || !costEl || !latencyEl) return;
+
+    var adapter = adapterEl.value;
+    var duration = parseInt(durationEl.value, 10) || 4;
+    var costRate = RATES[adapter] !== undefined ? Number(RATES[adapter]) : 0.0;
+    var totalCost = (costRate * duration).toFixed(2);
+    costEl.textContent = '$' + totalCost + ' USD';
+    // Latency stays unasserted until docs/benchmarks.md is actually run.
+    latencyEl.textContent = 'not measured';
+  }
+
+  // Render ONLY fields the Receipt model actually emits. An absent value is
+  // shown as an em dash -- never substituted with a plausible-looking default.
+  // Fabricating a cost, model, duration or status here would turn mock smoke
+  // output into a false audit record.
+  function appendValue(parent, v, prefix, suffix) {
+    if (v === null || v === undefined || v === '') {
+      parent.appendChild(el('span', 'cell-absent', '\\u2014'));
+      return;
+    }
+    parent.appendChild(document.createTextNode((prefix || '') + String(v) + (suffix || '')));
+  }
+
+  function renderReceipts() {
+    var tbody = document.getElementById('receiptsTableBody');
+    if (!tbody) return;
+    tbody.replaceChildren();
+
+    if (!RECEIPTS || RECEIPTS.length === 0) {
+      var emptyRow = el('tr');
+      var emptyCell = el('td', 'cell-empty', 'No receipt log present in this build');
+      emptyCell.colSpan = 8;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+
+    RECEIPTS.forEach(function (r) {
+      var tr = el('tr');
+
+      var tdTs = el('td', 'cell-ts');
+      appendValue(tdTs, r.ts);
+      tr.appendChild(tdTs);
+
+      var tdEvent = el('td');
+      var codeEvent = el('code', 'cell-event-code');
+      appendValue(codeEvent, r.event);
+      tdEvent.appendChild(codeEvent);
+      tr.appendChild(tdEvent);
+
+      var tdPrompt = el('td');
+      appendValue(tdPrompt, r.prompt_id);
+      tr.appendChild(tdPrompt);
+
+      var tdTask = el('td', 'cell-task-id');
+      appendValue(tdTask, r.task_id);
+      tr.appendChild(tdTask);
+
+      var tdTier = el('td');
+      appendValue(tdTier, r.tier);
+      tr.appendChild(tdTier);
+
+      var tdLatency = el('td', 'cell-mono');
+      appendValue(tdLatency, r.latency_seconds, '', 's');
+      tr.appendChild(tdLatency);
+
+      var tdCost = el('td', 'cell-mono');
+      appendValue(tdCost, r.cost_usd, '$', '');
+      tr.appendChild(tdCost);
+
+      var tdNote = el('td', 'cell-note');
+      appendValue(tdNote, r.note);
+      tr.appendChild(tdNote);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function bindEvents() {
+    var btns = Array.from(document.querySelectorAll('.nav-btn'));
+    btns.forEach(function (btn, idx) {
+      btn.addEventListener('click', function () {
+        var tabId = btn.getAttribute('data-tab');
+        if (tabId) switchTab(tabId);
+      });
+      btn.addEventListener('keydown', function (ev) {
+        var nextIdx = idx;
+        if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % btns.length;
+        else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (ev.key === 'Home') nextIdx = 0;
+        else if (ev.key === 'End') nextIdx = btns.length - 1;
+        else return;
+        ev.preventDefault();
+        var nextBtn = btns[nextIdx];
+        nextBtn.focus();
+        var nextTab = nextBtn.getAttribute('data-tab');
+        if (nextTab) switchTab(nextTab);
+      });
+    });
+
+    ['promptInput', 'adapterSelect', 'durationSelect', 'resSelect'].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) {
+        node.addEventListener('input', updateCostForecast);
+        node.addEventListener('change', updateCostForecast);
+      }
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', function () {
+    renderSchedule();
+    updateCostForecast();
+    renderReceipts();
+    bindEvents();
+  });
+})();
+"""
+
+
+def _asset_hash(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
+
+
 def load_mock_receipts() -> tuple[list[dict], bool]:
     """Load mock-adapter receipts, if a local smoke run left any.
 
@@ -152,9 +953,19 @@ def load_mock_receipts() -> tuple[list[dict], bool]:
     return receipts, True
 
 
-def generate_html(receipts: list[dict]) -> str:
-    sched_json_str = json.dumps(SCHEDULE_DATA).replace("</", "<\\/")
-    receipts_json_str = json.dumps(receipts).replace("</", "<\\/")
+def generate_html(receipts: list[dict], css_hash: str, js_hash: str) -> str:
+    bootstrap_payload = json.dumps(
+        {
+            "schedule": SCHEDULE_DATA,
+            "receipts": receipts,
+            "rates": {
+                "h3_max_480": PRICE_H3_MAX_480,
+                "h3_max_768": PRICE_H3_MAX_768,
+                "h3": PRICE_H3,
+                "mock": 0.0,
+            },
+        }
+    ).replace("</", "<\\/")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -162,328 +973,31 @@ def generate_html(receipts: list[dict]) -> str:
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUMMBL Broadcast — pre-alpha, not broadcasting</title>
-  <style>
-    :root {{
-      --bg: #090a10;
-      --card-bg: rgba(18, 19, 29, 0.85);
-      --card-border: #222538;
-      --text: #f3f4f6;
-      --text-muted: #9ca3af;
-      --primary: #f43f5e;
-      --primary-dim: rgba(244, 63, 94, 0.15);
-      --accent: #38bdf8;
-      --accent-dim: rgba(56, 189, 248, 0.15);
-      --success: #10b981;
-      --success-dim: rgba(16, 185, 129, 0.15);
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }}
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      line-height: 1.5;
-    }}
-    header {{
-      background: rgba(9, 10, 16, 0.95);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--card-border);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      padding: 1rem 2rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 1rem;
-    }}
-    .brand {{
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }}
-    .offline-dot {{
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      border: 1px solid #4b5563;
-    }}
-    .notice {{
-      background: var(--accent-dim);
-      border: 1px solid var(--accent);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 0.9rem 1.1rem;
-      margin-bottom: 1.5rem;
-      font-size: 0.875rem;
-      line-height: 1.55;
-    }}
-    .notice strong {{ color: var(--accent); }}
-    .badge-mock {{
-      background: var(--accent-dim);
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      padding: 0.15rem 0.5rem;
-      font-size: 0.7rem;
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }}
-    .brand h1 {{
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }}
-    .badge {{
-      background: var(--primary-dim);
-      color: var(--primary);
-      border: 1px solid var(--primary);
-      padding: 0.15rem 0.5rem;
-      font-size: 0.75rem;
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }}
-    nav {{
-      display: flex;
-      gap: 0.5rem;
-    }}
-    .nav-btn {{
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text-muted);
-      padding: 0.4rem 0.8rem;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.875rem;
-      font-weight: 500;
-      transition: all 0.15s ease;
-    }}
-    .nav-btn:hover {{
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.05);
-    }}
-    .nav-btn.active {{
-      color: var(--primary);
-      background: var(--primary-dim);
-      border-color: var(--primary);
-    }}
-    main {{
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 2rem;
-      width: 100%;
-      flex: 1;
-    }}
-    .hero {{
-      background: linear-gradient(180deg, rgba(244, 63, 94, 0.08) 0%, transparent 100%);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 2rem;
-      margin-bottom: 2rem;
-    }}
-    .hero h2 {{
-      font-size: 1.75rem;
-      font-weight: 800;
-      margin-bottom: 0.5rem;
-      color: #fff;
-    }}
-    .hero p {{
-      color: var(--text-muted);
-      max-width: 820px;
-      font-size: 0.95rem;
-      line-height: 1.6;
-    }}
-    .stats-grid {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1.25rem;
-      margin-bottom: 2rem;
-    }}
-    .stat-card {{
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }}
-    .stat-label {{
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }}
-    .stat-value {{
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: var(--text);
-      font-family: var(--font-mono);
-    }}
-    .view-section {{
-      display: none;
-    }}
-    .view-section.active {{
-      display: block;
-    }}
-    .panel {{
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-    }}
-    .panel h3 {{
-      font-size: 1.15rem;
-      margin-bottom: 1rem;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }}
-    .schedule-grid {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.25rem;
-    }}
-    .sched-card {{
-      background: #0f1019;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }}
-    .sched-time {{
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--primary);
-      background: var(--primary-dim);
-      padding: 0.15rem 0.5rem;
-      border-radius: 4px;
-      width: fit-content;
-    }}
-    .sched-title {{
-      font-size: 1rem;
-      font-weight: 700;
-      color: #fff;
-    }}
-    .sched-desc {{
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }}
-    .tag {{
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      padding: 0.15rem 0.4rem;
-      border-radius: 4px;
-      border: 1px solid var(--card-border);
-      color: var(--text-muted);
-    }}
-    .composer-layout {{
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.5rem;
-    }}
-    @media (max-width: 800px) {{
-      .composer-layout {{ grid-template-columns: 1fr; }}
-    }}
-    .form-group {{
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-      margin-bottom: 1rem;
-    }}
-    label {{
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }}
-    input, textarea, select {{
-      background: #08090e;
-      border: 1px solid var(--card-border);
-      color: var(--text);
-      padding: 0.6rem 0.8rem;
-      border-radius: 6px;
-      font-family: inherit;
-      font-size: 0.875rem;
-    }}
-    textarea {{
-      resize: vertical;
-      min-height: 90px;
-    }}
-    input:focus, textarea:focus, select:focus {{
-      outline: none;
-      border-color: var(--primary);
-    }}
-    .cost-preview {{
-      background: #08090e;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }}
-    table {{
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.85rem;
-    }}
-    th, td {{
-      padding: 0.75rem;
-      text-align: left;
-      border-bottom: 1px solid var(--card-border);
-    }}
-    th {{
-      color: var(--text-muted);
-      font-weight: 600;
-      text-transform: uppercase;
-      font-size: 0.75rem;
-      letter-spacing: 0.05em;
-    }}
-    footer {{
-      border-top: 1px solid var(--card-border);
-      padding: 1.5rem 2rem;
-      text-align: center;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      background: #06070a;
-    }}
-  </style>
+  <meta name="description" content="Pre-alpha design specification and mock-receipt explorer for HUMMBL Broadcast (not broadcasting; static CDN artifact).">
+  <link rel="canonical" href="https://broadcast.hummbl.dev/">
+  <link rel="stylesheet" href="/styles.css?v={css_hash}">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header>
     <div class="brand">
-      <div class="offline-dot"></div>
+      <div class="offline-dot" aria-hidden="true"></div>
       <div>
         <h1>HUMMBL Broadcast</h1>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">{BROADCAST_STATE}</div>
+        <div class="brand-subtitle">{BROADCAST_STATE}</div>
       </div>
       <span class="badge">NOT BROADCASTING</span>
     </div>
-    <nav>
-      <button class="nav-btn active" onclick="switchTab('schedule')">Broadcast Schedule</button>
-      <button class="nav-btn" onclick="switchTab('composer')">Clip Composer</button>
-      <button class="nav-btn" onclick="switchTab('receipts')">Receipts Log</button>
-      <button class="nav-btn" onclick="switchTab('api')">CDN Endpoints</button>
+    <nav role="tablist" aria-label="Broadcast sections">
+      <button type="button" class="nav-btn active" role="tab" id="tab-schedule" data-tab="schedule" aria-selected="true" aria-controls="view-schedule" tabindex="0">Broadcast Schedule</button>
+      <button type="button" class="nav-btn" role="tab" id="tab-composer" data-tab="composer" aria-selected="false" aria-controls="view-composer" tabindex="-1">Clip Composer</button>
+      <button type="button" class="nav-btn" role="tab" id="tab-receipts" data-tab="receipts" aria-selected="false" aria-controls="view-receipts" tabindex="-1">Receipts Log</button>
+      <button type="button" class="nav-btn" role="tab" id="tab-api" data-tab="api" aria-selected="false" aria-controls="view-api" tabindex="-1">CDN Endpoints</button>
     </nav>
   </header>
 
-  <main>
-    <div class="notice">
+  <main id="main-content" tabindex="-1">
+    <div class="notice" role="status">
       <strong>PRE-ALPHA &mdash; NOT BROADCASTING.</strong>
       This page describes a design, not a running service. The pipeline is a skeleton:
       no verified real MiniMax generation run has ever completed, no stream is live, and
@@ -510,7 +1024,7 @@ def generate_html(receipts: list[dict]) -> str:
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">Broadcast State</div>
-        <div class="stat-value" style="color: var(--text-muted); font-size: 1.1rem;">{BROADCAST_STATE}</div>
+        <div class="stat-value stat-value-state">{BROADCAST_STATE}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Daily Segments (planned)</div>
@@ -518,16 +1032,16 @@ def generate_html(receipts: list[dict]) -> str:
       </div>
       <div class="stat-card">
         <div class="stat-label">Configured Cost Cap</div>
-        <div class="stat-value" style="color: var(--success);">${DAILY_COST_CAP_USD:.2f} / day</div>
+        <div class="stat-value stat-value-cap">${DAILY_COST_CAP_USD:.2f} / day</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Execution Floor</div>
-        <div class="stat-value" style="font-size: 1.25rem; color: var(--accent);">Zero Marginal Cost</div>
+        <div class="stat-value stat-value-floor">Zero Marginal Cost</div>
       </div>
     </div>
 
     <!-- Schedule View -->
-    <section id="view-schedule" class="view-section active">
+    <section id="view-schedule" class="view-section active" role="tabpanel" aria-labelledby="tab-schedule" tabindex="0">
       <div class="panel">
         <h3>24-Hour Broadcast Lineup <span class="badge-mock">PLANNED &mdash; NOT AIRING</span></h3>
         <div class="schedule-grid" id="scheduleContainer">
@@ -537,19 +1051,19 @@ def generate_html(receipts: list[dict]) -> str:
     </section>
 
     <!-- Composer View -->
-    <section id="view-composer" class="view-section">
+    <section id="view-composer" class="view-section" role="tabpanel" aria-labelledby="tab-composer" tabindex="-1" hidden>
       <div class="panel">
-        <h3>Interactive Clip Composer & Cost Forecaster</h3>
+        <h3>Interactive Clip Composer &amp; Cost Forecaster</h3>
         <div class="composer-layout">
           <div>
             <div class="form-group">
-              <label>Video Generation Prompt</label>
-              <textarea id="promptInput" oninput="updateCostForecast()">A futuristic autonomous command center with neon holographic nodes and glowing Crab Protocol state transitions.</textarea>
+              <label for="promptInput">Video Generation Prompt</label>
+              <textarea id="promptInput">A futuristic autonomous command center with neon holographic nodes and glowing Crab Protocol state transitions.</textarea>
             </div>
 
             <div class="form-group">
-              <label>Adapter / Model</label>
-              <select id="adapterSelect" onchange="updateCostForecast()">
+              <label for="adapterSelect">Adapter / Model</label>
+              <select id="adapterSelect">
                 <option value="h3_max_480" selected>MiniMax-H3 Max 480P (${PRICE_H3_MAX_480:.2f}/sec)</option>
                 <option value="h3_max_768">MiniMax-H3 Max 768P (${PRICE_H3_MAX_768:.2f}/sec)</option>
                 <option value="h3">MiniMax-H3 768P (${PRICE_H3:.2f}/sec)</option>
@@ -558,8 +1072,8 @@ def generate_html(receipts: list[dict]) -> str:
             </div>
 
             <div class="form-group">
-              <label>Duration (Seconds)</label>
-              <select id="durationSelect" onchange="updateCostForecast()">
+              <label for="durationSelect">Duration (Seconds)</label>
+              <select id="durationSelect">
                 <option value="4" selected>4 Seconds (Standard Clip)</option>
                 <option value="6">6 Seconds</option>
                 <option value="8">8 Seconds (Extended)</option>
@@ -567,8 +1081,8 @@ def generate_html(receipts: list[dict]) -> str:
             </div>
 
             <div class="form-group">
-              <label>Resolution</label>
-              <select id="resSelect" onchange="updateCostForecast()">
+              <label for="resSelect">Resolution</label>
+              <select id="resSelect">
                 <option value="768p" selected>768p (1360x768 widescreen)</option>
                 <option value="1080p">1080p (Full HD 1920x1080)</option>
                 <option value="480p">480p (Fast preview)</option>
@@ -578,25 +1092,25 @@ def generate_html(receipts: list[dict]) -> str:
 
           <div>
             <div class="cost-preview">
-              <h4 style="color: #fff; font-size: 1rem;">Cost Projection <span class="badge-mock">UNVERIFIED</span></h4>
-              <p style="font-size: 0.75rem; color: var(--text-muted);">
+              <h4>Cost Projection <span class="badge-mock">UNVERIFIED</span></h4>
+              <p class="cost-disclaimer">
                 Client-side arithmetic over the published rate card. Not a governor
                 decision: the cost governor runs in the pipeline, not in this page.
                 Rates are MiniMax list prices; no real spend has been measured.
               </p>
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.5rem;">
-                <span style="color: var(--text-muted);">Projected unit cost:</span>
-                <strong id="costEstimate" style="color: var(--success); font-family: var(--font-mono);">$0.20 USD</strong>
+              <div class="cost-row">
+                <span class="cost-row-label">Projected unit cost:</span>
+                <output id="costEstimate" for="adapterSelect durationSelect" class="cost-value-success">$0.20 USD</output>
               </div>
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.5rem;">
-                <span style="color: var(--text-muted);">Measured latency:</span>
-                <strong id="latencyEstimate" style="color: var(--accent); font-family: var(--font-mono);">not measured</strong>
+              <div class="cost-row">
+                <span class="cost-row-label">Measured latency:</span>
+                <strong id="latencyEstimate" class="cost-value-accent">not measured</strong>
               </div>
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
-                <span style="color: var(--text-muted);">Configured daily cap:</span>
-                <span style="font-family: var(--font-mono);">${DAILY_COST_CAP_USD:.2f}</span>
+              <div class="cost-row-last">
+                <span class="cost-row-label">Configured daily cap:</span>
+                <span class="cost-value-mono">${DAILY_COST_CAP_USD:.2f}</span>
               </div>
-              <div style="margin-top: 1rem; font-size: 0.75rem; color: var(--text-muted); background: #0e0f17; padding: 0.75rem; border-radius: 6px;">
+              <div class="watermark-note">
                 <strong>Watermark invariant (designed):</strong> Every broadcast clip is
                 intended to be composited with the Grove hummingbird badge
                 (<code>#12633c</code>) before streaming. The compositor is a stub that
@@ -609,27 +1123,27 @@ def generate_html(receipts: list[dict]) -> str:
     </section>
 
     <!-- Receipts View -->
-    <section id="view-receipts" class="view-section">
+    <section id="view-receipts" class="view-section" role="tabpanel" aria-labelledby="tab-receipts" tabindex="-1" hidden>
       <div class="panel">
         <h3>Generation Receipts <span class="badge-mock">MOCK DATA</span></h3>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+        <p class="panel-lead">
           Rows below are verbatim output of the <strong>mock</strong> adapter from a local
           or CI smoke run. No real clip was generated, no money was spent, and no cost or
           latency figure here reflects a real API call. Null fields are shown as
           <code>&mdash;</code> and are never substituted with placeholder values.
         </p>
-        <div style="overflow-x: auto;">
+        <div class="table-scroll">
           <table>
             <thead>
               <tr>
-                <th>Timestamp</th>
-                <th>Event</th>
-                <th>Prompt ID</th>
-                <th>Task ID</th>
-                <th>Tier</th>
-                <th>Latency</th>
-                <th>Cost (mock)</th>
-                <th>Note</th>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Event</th>
+                <th scope="col">Prompt ID</th>
+                <th scope="col">Task ID</th>
+                <th scope="col">Tier</th>
+                <th scope="col">Latency</th>
+                <th scope="col">Cost (mock)</th>
+                <th scope="col">Note</th>
               </tr>
             </thead>
             <tbody id="receiptsTableBody">
@@ -641,37 +1155,37 @@ def generate_html(receipts: list[dict]) -> str:
     </section>
 
     <!-- API CDN View -->
-    <section id="view-api" class="view-section">
+    <section id="view-api" class="view-section" role="tabpanel" aria-labelledby="tab-api" tabindex="-1" hidden>
       <div class="panel">
         <h3>Machine-Readable CDN Schemas</h3>
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-          <div style="background: #0f1019; padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border);">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-family: var(--font-mono); color: var(--primary);">/api/schedule.json</span>
-              <a href="/api/schedule.json" target="_blank" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: none; border: 1px solid var(--card-border); padding: 0.2rem 0.5rem; border-radius: 4px;">GET raw</a>
+        <div class="api-list">
+          <div class="api-card">
+            <div class="api-card-head">
+              <span class="api-path">/api/schedule.json</span>
+              <a href="/api/schedule.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
             </div>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Planned 24/7 linear schedule. Every block has <code>state: planned</code>; none has aired.</p>
+            <p class="api-desc">Planned 24/7 linear schedule. Every block has <code>state: planned</code>; none has aired.</p>
           </div>
-          <div style="background: #0f1019; padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border);">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-family: var(--font-mono); color: var(--primary);">/api/receipts.json</span>
-              <a href="/api/receipts.json" target="_blank" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: none; border: 1px solid var(--card-border); padding: 0.2rem 0.5rem; border-radius: 4px;">GET raw</a>
+          <div class="api-card">
+            <div class="api-card-head">
+              <span class="api-path">/api/receipts.json</span>
+              <a href="/api/receipts.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
             </div>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Mock-adapter receipt log wrapped in a provenance envelope. Not real audit receipts: <code>is_real_generation</code> is false.</p>
+            <p class="api-desc">Mock-adapter receipt log wrapped in a provenance envelope. Not real audit receipts: <code>is_real_generation</code> is false.</p>
           </div>
-          <div style="background: #0f1019; padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border);">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-family: var(--font-mono); color: var(--primary);">/api/summary.json</span>
-              <a href="/api/summary.json" target="_blank" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: none; border: 1px solid var(--card-border); padding: 0.2rem 0.5rem; border-radius: 4px;">GET raw</a>
+          <div class="api-card">
+            <div class="api-card-head">
+              <span class="api-path">/api/summary.json</span>
+              <a href="/api/summary.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
             </div>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Designed capabilities and configuration. Describes intent, not runtime state.</p>
+            <p class="api-desc">Designed capabilities and configuration. Describes intent, not runtime state.</p>
           </div>
-          <div style="background: #0f1019; padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border);">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-family: var(--font-mono); color: var(--primary);">/api/health.json</span>
-              <a href="/api/health.json" target="_blank" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: none; border: 1px solid var(--card-border); padding: 0.2rem 0.5rem; border-radius: 4px;">GET raw</a>
+          <div class="api-card">
+            <div class="api-card-head">
+              <span class="api-path">/api/health.json</span>
+              <a href="/api/health.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
             </div>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Static build marker. <strong>Not a liveness probe</strong> &mdash; it cannot observe the pipeline.</p>
+            <p class="api-desc">Static build marker. <strong>Not a liveness probe</strong> &mdash; it cannot observe the pipeline.</p>
           </div>
         </div>
       </div>
@@ -682,94 +1196,29 @@ def generate_html(receipts: list[dict]) -> str:
     HUMMBL Broadcast &mdash; pre-alpha, not broadcasting &bull; static site on Cloudflare Pages &bull; zero external dependencies
   </footer>
 
-  <script>
-    const SCHEDULE = {sched_json_str};
-    const RECEIPTS = {receipts_json_str};
+  <script id="broadcast-bootstrap" type="application/json">{bootstrap_payload}</script>
+  <script src="/app.js?v={js_hash}" defer></script>
+</body>
+</html>
+"""
 
-    function switchTab(tabId) {{
-      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
-      
-      const targetView = document.getElementById('view-' + tabId);
-      if (targetView) targetView.classList.add('active');
-      
-      const buttons = document.querySelectorAll('.nav-btn');
-      if (tabId === 'schedule') buttons[0].classList.add('active');
-      if (tabId === 'composer') buttons[1].classList.add('active');
-      if (tabId === 'receipts') buttons[2].classList.add('active');
-      if (tabId === 'api') buttons[3].classList.add('active');
-    }}
 
-    function renderSchedule() {{
-      const container = document.getElementById('scheduleContainer');
-      container.innerHTML = SCHEDULE.map(s => `
-        <div class="sched-card">
-          <div class="sched-time">${{s.time_utc}} UTC</div>
-          <div class="sched-title">${{s.title}}</div>
-          <div class="sched-desc">${{s.description}}</div>
-          <div style="display: flex; gap: 0.5rem; margin-top: auto;">
-            <span class="tag">${{s.adapter}}</span>
-            <span class="tag">${{s.resolution}}</span>
-            <span class="tag" style="border-color: var(--accent); color: var(--accent);">${{s.state}}</span>
-          </div>
-        </div>
-      `).join('');
-    }}
-
-    function updateCostForecast() {{
-      const adapter = document.getElementById('adapterSelect').value;
-      const duration = parseInt(document.getElementById('durationSelect').value) || 4;
-      const RATES = {{ h3_max_480: {PRICE_H3_MAX_480}, h3_max_768: {PRICE_H3_MAX_768}, h3: {PRICE_H3}, mock: 0.0 }};
-      const costRate = RATES[adapter] !== undefined ? RATES[adapter] : 0.0;
-      const totalCost = (costRate * duration).toFixed(2);
-      document.getElementById('costEstimate').textContent = '$' + totalCost + ' USD';
-      // Latency stays unasserted until docs/benchmarks.md is actually run.
-      document.getElementById('latencyEstimate').textContent = 'not measured';
-    }}
-
-    // Render ONLY fields the Receipt model actually emits. An absent value is
-    // shown as an em dash -- never substituted with a plausible-looking default.
-    // Fabricating a cost, model, duration or status here would turn mock smoke
-    // output into a false audit record.
-    const ESC = {{ '<': '&lt;', '>': '&gt;', '&': '&amp;' }};
-
-    function cell(v) {{
-      if (v === null || v === undefined || v === '') {{
-        return '<span style="color:var(--text-muted)">&mdash;</span>';
-      }}
-      return String(v).replace(/[<>&]/g, c => ESC[c]);
-    }}
-
-    function num(v, suffix, prefix) {{
-      if (v === null || v === undefined) return cell(null);
-      return (prefix || '') + v + (suffix || '');
-    }}
-
-    function renderReceipts() {{
-      const tbody = document.getElementById('receiptsTableBody');
-      if (!RECEIPTS || RECEIPTS.length === 0) {{
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No receipt log present in this build</td></tr>';
-        return;
-      }}
-      tbody.innerHTML = RECEIPTS.map(r => `
-        <tr>
-          <td style="color: var(--text-muted); font-size: 0.75rem; font-family: var(--font-mono);">${{cell(r.ts)}}</td>
-          <td><code style="color: var(--accent);">${{cell(r.event)}}</code></td>
-          <td>${{cell(r.prompt_id)}}</td>
-          <td style="font-size: 0.7rem; font-family: var(--font-mono); color: var(--text-muted);">${{cell(r.task_id)}}</td>
-          <td>${{cell(r.tier)}}</td>
-          <td style="font-family: var(--font-mono);">${{num(r.latency_seconds, 's')}}</td>
-          <td style="font-family: var(--font-mono);">${{num(r.cost_usd, '', '$')}}</td>
-          <td style="font-size: 0.75rem; color: var(--text-muted);">${{cell(r.note)}}</td>
-        </tr>
-      `).join('');
-    }}
-
-    // Init
-    renderSchedule();
-    updateCostForecast();
-    renderReceipts();
-  </script>
+def generate_404_html(css_hash: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 — HUMMBL Broadcast (pre-alpha, not broadcasting)</title>
+  <meta name="robots" content="noindex, follow">
+  <link rel="stylesheet" href="/styles.css?v={css_hash}">
+</head>
+<body>
+  <main id="main-content" class="panel not-found-panel">
+    <h1>404 &mdash; Resource Not Found</h1>
+    <p>The requested broadcast design artifact does not exist on <code>broadcast.hummbl.dev</code>. The pipeline is pre-alpha and not broadcasting.</p>
+    <a class="not-found-link" href="/">Return to HUMMBL Broadcast</a>
+  </main>
 </body>
 </html>
 """
@@ -780,6 +1229,8 @@ def build():
     API_DIR.mkdir(parents=True, exist_ok=True)
 
     receipts, receipts_file_present = load_mock_receipts()
+    css_hash = _asset_hash(STYLES_CSS)
+    js_hash = _asset_hash(APP_JS)
 
     print("Building hummbl-broadcast static site...")
     print(f"  broadcast_state = {BROADCAST_STATE}")
@@ -788,9 +1239,13 @@ def build():
         f"(receipts.mock.jsonl present={receipts_file_present})"
     )
 
-    # Write HTML
-    html_content = generate_html(receipts)
+    # Write static assets, headers, HTML, and 404 page
+    (PUBLIC_DIR / "styles.css").write_text(STYLES_CSS, encoding="utf-8", newline="\n")
+    (PUBLIC_DIR / "app.js").write_text(APP_JS, encoding="utf-8", newline="\n")
+    (PUBLIC_DIR / "_headers").write_text(PAGES_HEADERS, encoding="utf-8", newline="\n")
+    html_content = generate_html(receipts, css_hash, js_hash)
     (PUBLIC_DIR / "index.html").write_text(html_content, encoding="utf-8", newline="\n")
+    (PUBLIC_DIR / "404.html").write_text(generate_404_html(css_hash), encoding="utf-8", newline="\n")
 
     # Write API endpoints
     (API_DIR / "schedule.json").write_text(json.dumps(SCHEDULE_DATA, indent=2), encoding="utf-8", newline="\n")
