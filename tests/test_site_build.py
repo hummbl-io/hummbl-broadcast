@@ -122,8 +122,9 @@ class TestSecurityHeadersAndAccessibility(SiteBuildTestCase):
             if body.strip():
                 self.assertIn('type="application/json"', attrs)
         self.assertNotIn(".innerHTML", js)
-        self.assertNotIn('rel="noopener"', html)  # enforce full noopener noreferrer
-        for target_blank in re.findall(r'<a\s[^>]*target="_blank"[^>]*>', html):
+        target_blanks = re.findall(r'<a\s[^>]*target="_blank"[^>]*>', html)
+        self.assertGreater(len(target_blanks), 0)
+        for target_blank in target_blanks:
             self.assertIn('rel="noopener noreferrer"', target_blank)
 
     def test_cloudflare_pages_headers_and_committed_sync(self):

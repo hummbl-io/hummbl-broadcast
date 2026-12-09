@@ -158,7 +158,6 @@ PAGES_HEADERS = """/*
   Cache-Control: public, max-age=300, stale-while-revalidate=3600, no-transform
   Cross-Origin-Resource-Policy: cross-origin
   Access-Control-Allow-Origin: *
-  X-Content-Type-Options: nosniff
 """
 
 
