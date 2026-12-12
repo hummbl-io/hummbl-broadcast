@@ -9,6 +9,7 @@ verified real generation run. So the invariants here assert what the build must
   - no mock data presented as real audit receipts
   - no claim of cryptographic verification while receipts.py is a plain appender
   - no published price that disagrees with models.PRICE_PER_SECOND
+  - strict CSP / Cloudflare Pages _headers / WCAG 2.1 AA / DOM-safe rendering
 
 An earlier revision of this file asserted `assertIn("ON AIR", html)` and
 `health["status"] == "healthy"`, which made the false claims load-bearing: being
@@ -20,7 +21,9 @@ build() against the real repo `public/` in setUp, so running the suite mutated
 tracked files (and in a clean checkout rewrote receipts.json to empty).
 """
 
+import hashlib
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -75,13 +78,23 @@ class SiteBuildTestCase(unittest.TestCase):
     def _html(self):
         return (self.public / "index.html").read_text(encoding="utf-8")
 
+    def _js(self):
+        return (self.public / "app.js").read_text(encoding="utf-8")
+
+    def _css(self):
+        return (self.public / "styles.css").read_text(encoding="utf-8")
+
+    def _headers(self):
+        return (self.public / "_headers").read_text(encoding="utf-8")
+
     def _json(self, name):
         return json.loads((self.api / name).read_text(encoding="utf-8"))
 
 
 class TestArtifacts(SiteBuildTestCase):
     def test_public_artifacts_exist(self):
-        self.assertTrue((self.public / "index.html").exists())
+        for name in ("index.html", "styles.css", "app.js", "_headers", "404.html"):
+            self.assertTrue((self.public / name).exists(), name)
         for name in ("schedule.json", "receipts.json", "summary.json", "health.json"):
             self.assertTrue((self.api / name).exists(), name)
 
@@ -96,11 +109,72 @@ class TestArtifacts(SiteBuildTestCase):
         self.assertIn("Morning Fleet SITREP", html)
 
 
+class TestSecurityHeadersAndAccessibility(SiteBuildTestCase):
+    def test_strict_csp_no_inline_code_or_styles(self):
+        html = self._html()
+        js = self._js()
+        self.assertNotIn("<style", html)
+        self.assertIsNone(re.search(r'\sstyle="', html))
+        self.assertIsNone(re.search(r"\son(?:click|change|input|keydown|load)=", html))
+        # Only inert application/json bootstrap + external /app.js allowed.
+        inline_scripts = re.findall(r"<script([^>]*)>(.*?)</script>", html, re.S)
+        for attrs, body in inline_scripts:
+            if body.strip():
+                self.assertIn('type="application/json"', attrs)
+        self.assertNotIn(".innerHTML", js)
+        target_blanks = re.findall(r'<a\s[^>]*target="_blank"[^>]*>', html)
+        self.assertGreater(len(target_blanks), 0)
+        for target_blank in target_blanks:
+            self.assertIn('rel="noopener noreferrer"', target_blank)
+
+    def test_cloudflare_pages_headers_and_committed_sync(self):
+        headers = self._headers()
+        self.assertIn("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self';", headers)
+        self.assertNotIn("unsafe-inline", headers)
+        self.assertIn("Strict-Transport-Security:", headers)
+        self.assertIn("X-Frame-Options: DENY", headers)
+        self.assertIn("no-transform", headers)
+        self.assertIn("! Cache-Control", headers)
+        self.assertIn("! Cross-Origin-Resource-Policy", headers)
+        self.assertNotIn("/404.html", headers)
+
+        # Verify committed public/ assets match build_site.py constants and ?v= hashes.
+        committed = REPO_ROOT / "public"
+        self.assertEqual((committed / "styles.css").read_text(encoding="utf-8"), bs.STYLES_CSS)
+        self.assertEqual((committed / "app.js").read_text(encoding="utf-8"), bs.APP_JS)
+        self.assertEqual((committed / "_headers").read_text(encoding="utf-8"), bs.PAGES_HEADERS)
+
+        css_hash = hashlib.sha256(bs.STYLES_CSS.encode("utf-8")).hexdigest()[:12]
+        js_hash = hashlib.sha256(bs.APP_JS.encode("utf-8")).hexdigest()[:12]
+        committed_html = (committed / "index.html").read_text(encoding="utf-8")
+        committed_404 = (committed / "404.html").read_text(encoding="utf-8")
+        self.assertIn(f'/styles.css?v={css_hash}', committed_html)
+        self.assertIn(f'/app.js?v={js_hash}', committed_html)
+        self.assertIn(f'/styles.css?v={css_hash}', committed_404)
+        self.assertIn('content="noindex, follow"', committed_404)
+
+    def test_accessibility_semantics_and_wrangler(self):
+        html = self._html()
+        css = self._css()
+        self.assertIn('href="#main-content"', html)
+        self.assertIn('role="tablist"', html)
+        self.assertIn('role="tabpanel"', html)
+        for field_id in ("promptInput", "adapterSelect", "durationSelect", "resSelect"):
+            self.assertIn(f'for="{field_id}"', html)
+        self.assertIn(":focus-visible", css)
+        self.assertIn("prefers-reduced-motion", css)
+
+        wrangler = (REPO_ROOT / "wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn('compatibility_date = "2026-09-05"', wrangler)
+
+
 class TestNoFabricatedRuntimeState(SiteBuildTestCase):
     def test_html_does_not_claim_to_be_live(self):
         html = self._html()
+        js = self._js()
         for bad in FORBIDDEN_STATE_STRINGS:
             self.assertNotIn(bad, html, f"page asserts unobservable state: {bad!r}")
+            self.assertNotIn(bad, js, f"script asserts unobservable state: {bad!r}")
 
     def test_html_declares_not_broadcasting(self):
         html = self._html()
@@ -156,8 +230,10 @@ class TestReceiptHonesty(SiteBuildTestCase):
 
     def test_renderer_does_not_fabricate_absent_fields(self):
         html = self._html()
+        js = self._js()
         for bad in FORBIDDEN_FALLBACKS:
             self.assertNotIn(bad, html, f"renderer fabricates receipt data: {bad!r}")
+            self.assertNotIn(bad, js, f"script fabricates receipt data: {bad!r}")
 
     def test_receipt_hashing_not_claimed(self):
         """receipts.py is a plain JSONL appender: no hash, no signature."""
