@@ -40,7 +40,8 @@ still need to verify before turning this on for real.
 ## Quick start (mock mode)
 
 ```bash
-cd ~/PROJECTS/hummbl-broadcast
+git clone https://github.com/hummbl-io/hummbl-broadcast.git
+cd hummbl-broadcast
 uv venv && source .venv/bin/activate
 uv pip install -e ".[dev]"
 pytest -q
