@@ -21,7 +21,7 @@ and `tests/test_publisher_security.py` for the property that enforces it.
 
 This repository adheres to the HUMMBL Organization Security Standards. The
 canonical fleet rules live in the shared governance corpus (`~/.agents/rules/`
-on fleet hosts). `hummbl-io/hummbl-governance` is archived and retained for
+on fleet hosts). `hummbl-io/hummbl-governance` (internal repo — fleet members only) is archived and retained for
 history only.
 
 Automated dependency updates are configured in `.github/dependabot.yml`, and
