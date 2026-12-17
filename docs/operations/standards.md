@@ -11,6 +11,8 @@ considered production-grade for 24/7 HUMMBL broadcasting.
 
 ## Latency targets (to be measured)
 
+Disposition: every `TBD` cell in this table is an unmeasured placeholder. Do not treat those cells as targets until `docs/research/benchmarks.md` records measured values.
+
 | Phase | Target | Hard ceiling |
 |---|---|---|
 | Submit → first poll response | TBD | TBD |
