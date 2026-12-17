@@ -46,7 +46,9 @@ QUEUED ─submit─▶ SUBMITTED ─poll─▶ POLLING ─succeed─▶ READY �
 - Therefore the pipeline buffers clips ahead of the broadcast clock and replays
   them. Buffer size = `target_buffer_seconds` (default 180s = 3 minutes).
 
-## What a real implementation needs (TODO before going live)
+## What a real implementation needs before going live
+
+This checklist is still open. The draft architecture is not a live broadcast.
 
 - [ ] Run benchmarks to measure actual generation latency per tier/resolution
 - [ ] Wire up real ffmpeg composition (currently PIL stub produces PNG)
