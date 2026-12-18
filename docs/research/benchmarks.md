@@ -43,7 +43,8 @@ For each tier:
 
 ```bash
 export MINIMAX_API_KEY=...
-cd ~/PROJECTS/hummbl-broadcast
+git clone https://github.com/hummbl-io/hummbl-broadcast.git
+cd hummbl-broadcast
 uv pip install -e ".[dev]"
 python -m benchmarks.run --output docs/benchmarks-raw.json
 python -m benchmarks.analyze docs/benchmarks-raw.json > docs/benchmarks-summary.md

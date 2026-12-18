@@ -3,8 +3,8 @@
 ## Mission & Governance
 This repository is an active component of the HUMMBL fleet.
 All agents operating within this repository are bound by the canonical governance rules and protocols defined at the fleet root:
-- Canonical Rules & Guardrails: `~/.agents/rules/`
-- Apex Connection Point: `apex-nexus` (`https://github.com/hummbl-io/apex-nexus.git`) (internal repo — fleet members only)
+- Canonical Rules & Guardrails: `rules/` in `github.com/hummbl-io/agents` (fleet governance repo)
+- Apex Connection Point: `apex-nexus` (`https://github.com/hummbl-io/apex-nexus.git`; internal repo — fleet members only)
 - Public Publishing Authority: `oss` (`https://github.com/hummbl-io/oss.git`)
 
 ## Operational Disciplines
