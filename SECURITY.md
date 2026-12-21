@@ -5,8 +5,8 @@
 If you discover a security vulnerability in this project, please report it privately:
 
 1. **Do not open a public GitHub issue.**
-2. Go to [Security Advisories](https://github.com/hummbl-io/hummbl-broadcast/security/advisories/new) and create a private security advisory, or email `security@hummbl.io`.
-3. Include a description of the vulnerability, steps to reproduce, and potential impact.
+2. Email reuben@hummbl.io using the [organization policy](https://github.com/hummbl-io/.github/blob/main/SECURITY.md). Include the affected revision and impact.
+3. Use synthetic examples. Omit stream keys, account identifiers, signed URLs, credentials and raw publisher logs.
 
 We aim to respond within 48 hours and coordinate a responsible disclosure timeline.
 
