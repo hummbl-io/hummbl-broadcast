@@ -121,7 +121,8 @@ class TestArtifacts(SiteBuildTestCase):
         self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
         self.assertEqual(int.from_bytes(png[16:20], "big"), 1200)
         self.assertEqual(int.from_bytes(png[20:24], "big"), 630)
-        missing = (static / "404.html").read_text("utf-8")
+        missing = (self.public / "404.html").read_text("utf-8")
+        self.assertEqual(missing, (static / "404.html").read_text("utf-8"))
         self.assertNotIn("broadcast.hummbl.dev", missing)
         for markup in (page, missing):
             self.assertEqual(markup.count('rel="icon" type="image/svg+xml" href="/favicon.svg"'), 1)
