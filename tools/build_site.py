@@ -1226,6 +1226,7 @@ def generate_404_html(css_hash: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>404 — HUMMBL Broadcast (pre-alpha, not broadcasting)</title>
   <meta name="robots" content="noindex, follow">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css?v={css_hash}">
 </head>
 <body>
