@@ -103,6 +103,31 @@ class TestArtifacts(SiteBuildTestCase):
         self.assertNotIn("https://cdn.", html)
         self.assertNotIn('<script src="http', html)
 
+    def test_preview_points_to_the_published_design(self):
+        page = self._html()
+        origin = "https://hummbl-broadcast.pages.dev/"
+        self.assertEqual(page.count('rel="canonical"'), 1)
+        self.assertIn(f'rel="canonical" href="{origin}"', page)
+        self.assertIn(f'property="og:url" content="{origin}"', page)
+        for name, prefix in (("property", "og"), ("name", "twitter")):
+            self.assertIn(f'{name}="{prefix}:image" content="{origin}broadcast.png"', page)
+            title = re.search(fr'{name}="{prefix}:title" content="([^"]+)"', page)[1]
+            self.assertIn("not broadcasting", title.lower())
+            desc = re.search(fr'{name}="{prefix}:description" content="([^"]+)"', page)[1]
+            self.assertIn("mock adapter", desc)
+        static = REPO_ROOT / "public"
+        self.assertTrue((static / "favicon.svg").is_file())
+        png = (static / "broadcast.png").read_bytes()
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(int.from_bytes(png[16:20], "big"), 1200)
+        self.assertEqual(int.from_bytes(png[20:24], "big"), 630)
+        self.assertNotIn("broadcast.hummbl.dev", (static / "404.html").read_text("utf-8"))
+        for file in ("schedule", "receipts", "summary", "health"):
+            self.assertRegex(
+                page,
+                fr'href="/api/{file}\.json"[^>]+aria-label="View {file} JSON [^"]+">',
+            )
+
     def test_identifying_copy_present(self):
         html = self._html()
         self.assertIn("HUMMBL Broadcast", html)
