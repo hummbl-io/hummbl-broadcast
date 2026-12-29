@@ -972,8 +972,24 @@ def generate_html(receipts: list[dict], css_hash: str, js_hash: str) -> str:
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUMMBL Broadcast — pre-alpha, not broadcasting</title>
-  <meta name="description" content="Pre-alpha design specification and mock-receipt explorer for HUMMBL Broadcast (not broadcasting; static CDN artifact).">
-  <link rel="canonical" href="https://broadcast.hummbl.dev/">
+  <meta name="description" content="Explore a proposed broadcast schedule and sample receipts from a mock adapter. This static design preview has no live stream.">
+  <link rel="canonical" href="https://hummbl-broadcast.pages.dev/">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HUMMBL Broadcast">
+  <meta property="og:url" content="https://hummbl-broadcast.pages.dev/">
+  <meta property="og:title" content="HUMMBL Broadcast — pre-alpha, not broadcasting">
+  <meta property="og:description" content="Explore a proposed broadcast schedule and sample receipts from a mock adapter. This static design preview has no live stream.">
+  <meta property="og:image" content="https://hummbl-broadcast.pages.dev/broadcast.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HUMMBL Broadcast design preview. Pre-alpha, not broadcasting.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HUMMBL Broadcast — pre-alpha, not broadcasting">
+  <meta name="twitter:description" content="Explore a proposed broadcast schedule and sample receipts from a mock adapter. This static design preview has no live stream.">
+  <meta name="twitter:image" content="https://hummbl-broadcast.pages.dev/broadcast.png">
+  <meta name="twitter:image:alt" content="HUMMBL Broadcast design preview. Pre-alpha, not broadcasting.">
   <link rel="stylesheet" href="/styles.css?v={css_hash}">
 </head>
 <body>
@@ -1161,28 +1177,28 @@ def generate_html(receipts: list[dict], css_hash: str, js_hash: str) -> str:
           <div class="api-card">
             <div class="api-card-head">
               <span class="api-path">/api/schedule.json</span>
-              <a href="/api/schedule.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
+              <a href="/api/schedule.json" target="_blank" rel="noopener noreferrer" class="api-link" aria-label="View schedule JSON (opens in a new tab)">View schedule JSON</a>
             </div>
             <p class="api-desc">Planned 24/7 linear schedule. Every block has <code>state: planned</code>; none has aired.</p>
           </div>
           <div class="api-card">
             <div class="api-card-head">
               <span class="api-path">/api/receipts.json</span>
-              <a href="/api/receipts.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
+              <a href="/api/receipts.json" target="_blank" rel="noopener noreferrer" class="api-link" aria-label="View receipts JSON (opens in a new tab)">View receipts JSON</a>
             </div>
             <p class="api-desc">Mock-adapter receipt log wrapped in a provenance envelope. Not real audit receipts: <code>is_real_generation</code> is false.</p>
           </div>
           <div class="api-card">
             <div class="api-card-head">
               <span class="api-path">/api/summary.json</span>
-              <a href="/api/summary.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
+              <a href="/api/summary.json" target="_blank" rel="noopener noreferrer" class="api-link" aria-label="View summary JSON (opens in a new tab)">View summary JSON</a>
             </div>
             <p class="api-desc">Designed capabilities and configuration. Describes intent, not runtime state.</p>
           </div>
           <div class="api-card">
             <div class="api-card-head">
               <span class="api-path">/api/health.json</span>
-              <a href="/api/health.json" target="_blank" rel="noopener noreferrer" class="api-link">GET raw</a>
+              <a href="/api/health.json" target="_blank" rel="noopener noreferrer" class="api-link" aria-label="View health JSON (opens in a new tab)">View health JSON</a>
             </div>
             <p class="api-desc">Static build marker. <strong>Not a liveness probe</strong> &mdash; it cannot observe the pipeline.</p>
           </div>
@@ -1210,12 +1226,13 @@ def generate_404_html(css_hash: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>404 — HUMMBL Broadcast (pre-alpha, not broadcasting)</title>
   <meta name="robots" content="noindex, follow">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css?v={css_hash}">
 </head>
 <body>
   <main id="main-content" class="panel not-found-panel">
-    <h1>404 &mdash; Resource Not Found</h1>
-    <p>The requested broadcast design artifact does not exist on <code>broadcast.hummbl.dev</code>. The pipeline is pre-alpha and not broadcasting.</p>
+    <h1>404 &mdash; Page not found</h1>
+    <p>We could not find that page. HUMMBL Broadcast is a pre-alpha design preview and is not broadcasting.</p>
     <a class="not-found-link" href="/">Return to HUMMBL Broadcast</a>
   </main>
 </body>
